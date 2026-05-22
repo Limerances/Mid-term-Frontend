@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>面向新一代国产超算系统的性能分析和调试调优软件工具 · 前端分析</title>
+<style>
+  :root{
+    --bg:#0b0d12;
+    --bg-soft:#11141b;
+    --panel:#161a23;
+    --panel-2:#1c2230;
+    --line:#262c3a;
+    --line-2:#2f3648;
+    --text:#e6e9ef;
+    --text-mute:#9aa3b2;
+    --text-dim:#6b7383;
+    --brand:#635bff;
+    --brand-2:#7578ff;
+    --brand-soft:rgba(99,91,255,.12);
+    --accent:#15b79f;
+    --accent-soft:rgba(21,183,159,.12);
+    --warn:#ffbb1f;
+    --warn-soft:rgba(255,187,31,.12);
+    --danger:#f04438;
+    --danger-soft:rgba(240,68,56,.12);
+    --info:#10bee8;
+    --info-soft:rgba(16,190,232,.12);
+    --radius:14px;
+    --radius-sm:8px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'Inter','Plus Jakarta Sans','PingFang SC','Microsoft Yahei',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:var(--brand-2);text-decoration:none}
+  code,.mono{font-family:'JetBrains Mono','Roboto Mono','SFMono-Regular',Consolas,monospace}
+
+  .shell{max-width:1280px;margin:0 auto;padding:48px 32px 96px}
+  .hero{position:relative;padding:48px 40px;border-radius:24px;background:radial-gradient(1200px 400px at 0% 0%,rgba(99,91,255,.25),transparent 60%),radial-gradient(800px 300px at 100% 0%,rgba(21,183,159,.18),transparent 60%),linear-gradient(180deg,#11141b,#0d1017);border:1px solid var(--line);overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:32px 32px;mask:linear-gradient(180deg,#000,transparent 70%);pointer-events:none}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line-2);border-radius:999px;color:var(--text-mute);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(21,183,159,.18)}
+  h1{font-size:36px;line-height:1.2;margin:18px 0 12px;font-weight:700;letter-spacing:-.01em}
+  .hero p.lead{color:var(--text-mute);max-width:780px;font-size:15px;margin:0 0 24px}
+  .hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line-2);color:var(--text-mute);font-size:12px}
+  .chip.brand{background:var(--brand-soft);border-color:rgba(99,91,255,.35);color:#c3c0ff}
+  .chip.accent{background:var(--accent-soft);border-color:rgba(21,183,159,.35);color:#a6f1e1}
+  .chip.warn{background:var(--warn-soft);border-color:rgba(255,187,31,.35);color:#ffdd92}
+  .chip.info{background:var(--info-soft);border-color:rgba(16,190,232,.35);color:#a8ebfa}
+
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:28px}
+  .stat{padding:18px 20px;border-radius:var(--radius);border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
+  .stat .v{font-size:26px;font-weight:700;letter-spacing:-.01em}
+  .stat .l{font-size:12px;color:var(--text-dim);margin-top:4px;text-transform:uppercase;letter-spacing:.08em}
+  .stat .sub{font-size:12px;color:var(--text-mute);margin-top:6px}
+
+  section{margin-top:56px}
+  h2{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:-.005em}
+  .section-sub{color:var(--text-mute);font-size:13px;margin:0 0 20px}
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px;gap:16px}
+  .section-head .num{font-family:'JetBrains Mono',monospace;color:var(--text-dim);font-size:12px}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+
+  /* Architecture diagram */
+  .arch{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .arch .node{padding:18px;border-radius:var(--radius);border:1px solid var(--line);background:var(--panel)}
+  .arch .node h4{margin:0 0 6px;font-size:14px}
+  .arch .node p{margin:0;color:var(--text-mute);font-size:12.5px}
+  .arch .node .tag{display:inline-block;padding:2px 8px;font-size:11px;color:var(--text-dim);border:1px solid var(--line-2);border-radius:999px;margin-bottom:10px}
+  .arch .arrow{display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:18px}
+  .arch-flow{display:grid;grid-template-columns:1fr 32px 1fr 32px 1fr;gap:8px;align-items:stretch}
+
+  /* Layout mockup */
+  .mockup{display:grid;grid-template-columns:240px 1fr;gap:0;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);background:#f5f7fa}
+  .mockup .mk-side{background:#090a0b;color:#cdd7e1;padding:20px 16px}
+  .mockup .mk-side .mk-logo{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid #1a1c22;margin-bottom:14px}
+  .mockup .mk-side .mk-logo .sq{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#635bff,#15b79f)}
+  .mockup .mk-side .mk-logo .lbl{font-size:11px;line-height:1.4;color:#9aa3b2}
+  .mockup .mk-side .nav-i{padding:8px 10px;font-size:12.5px;border-radius:6px;display:flex;align-items:center;justify-content:space-between}
+  .mockup .mk-side .nav-i + .nav-i{margin-top:2px}
+  .mockup .mk-side .nav-i.active{background:#635bff;color:#fff}
+  .mockup .mk-side .nav-i .ch{color:#6b7383;font-size:11px}
+  .mockup .mk-body{padding:22px;background:#f5f7fa;color:#202427}
+  .mockup .mk-body .mk-card{background:#f0f4f8;border:1px solid #e0e0e0;border-radius:10px;padding:16px;margin-bottom:14px}
+  .mockup .mk-body .mk-card h5{margin:0 0 8px;color:#635bff;font-size:14px}
+  .mockup .mk-body .mk-card p{margin:0;color:#32383e;font-size:12px;line-height:1.6}
+  .mockup .mk-row{display:grid;grid-template-columns:1fr 2fr;gap:14px;margin-bottom:14px}
+  .mockup .mk-pane{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .mockup .mk-pane h6{margin:0 0 10px;color:#635bff;font-size:13px;border-bottom:2px solid #635bff;padding-bottom:6px;display:inline-block}
+  .mockup .mk-select{margin-top:6px;padding:8px 10px;background:#fafbfc;border:1px solid #e0e0e0;border-radius:6px;font-size:11.5px;color:#555e68;display:flex;justify-content:space-between;align-items:center}
+  .mockup .mk-btn-row{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:10px}
+  .mockup .mk-btn{padding:9px;background:#635bff;color:#fff;border-radius:6px;text-align:center;font-size:12px;font-weight:500}
+  .mockup .mk-term{background:#1e1e1e;color:#4caf50;border-radius:6px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.6;min-height:120px;white-space:pre}
+  .mockup .mk-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .mockup .mk-result{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.04);min-height:140px}
+  .mockup .mk-result h6{margin:0 0 10px;color:#635bff;font-size:13px}
+  .mockup .mk-result .ph{background:linear-gradient(135deg,#f0f4f8,#e0e7ef);border-radius:6px;height:100px;display:flex;align-items:center;justify-content:center;color:#9aa3b2;font-size:11px}
+  .mockup .mk-result.text .ph{background:#f5f5f7;font-family:'JetBrains Mono',monospace;align-items:flex-start;padding:10px;text-align:left;color:#555;font-size:10px;justify-content:flex-start;flex-direction:column;line-height:1.5}
+
+  /* Page template */
+  .ptemplate{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+
+  /* Sidebar/module list */
+  .modules{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  @media(max-width:980px){.modules{grid-template-columns:1fr}.arch,.arch-flow,.ptemplate,.stats{grid-template-columns:1fr !important}}
+  .mod{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden;display:flex;flex-direction:column}
+  .mod .mod-head{padding:18px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(99,91,255,.08),transparent)}
+  .mod.p2 .mod-head{background:linear-gradient(180deg,rgba(21,183,159,.08),transparent)}
+  .mod.p3 .mod-head{background:linear-gradient(180deg,rgba(255,187,31,.08),transparent)}
+  .mod .mod-head .badge{display:inline-block;padding:3px 10px;font-size:11px;border-radius:999px;background:var(--brand-soft);color:#c3c0ff;border:1px solid rgba(99,91,255,.35);font-family:'JetBrains Mono',monospace}
+  .mod.p2 .mod-head .badge{background:var(--accent-soft);color:#a6f1e1;border-color:rgba(21,183,159,.35)}
+  .mod.p3 .mod-head .badge{background:var(--warn-soft);color:#ffdd92;border-color:rgba(255,187,31,.35)}
+  .mod h3{font-size:16px;margin:10px 0 4px;font-weight:600}
+  .mod .mod-sub{color:var(--text-mute);font-size:12px;margin:0}
+  .mod ul{list-style:none;margin:0;padding:8px 6px}
+  .mod li{padding:10px 12px;border-radius:8px;display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:10px;font-size:13px;border:1px solid transparent}
+  .mod li:hover{background:var(--panel-2);border-color:var(--line)}
+  .mod li .idx{font-family:'JetBrains Mono',monospace;color:var(--text-dim);font-size:11px;padding-top:2px}
+  .mod li .name{color:var(--text)}
+  .mod li .name .platform{display:block;color:var(--text-dim);font-size:11px;margin-top:3px}
+  .mod li .scale{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-mute);text-align:right;white-space:nowrap;padding-top:2px}
+
+  /* Tables */
+  table.api{width:100%;border-collapse:collapse;font-size:13px}
+  table.api th,table.api td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+  table.api th{color:var(--text-dim);font-weight:500;text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+  table.api td.method{font-family:'JetBrains Mono',monospace}
+  table.api td .pill{display:inline-block;padding:2px 8px;border-radius:4px;background:var(--brand-soft);color:#c3c0ff;font-family:'JetBrains Mono',monospace;font-size:11px;border:1px solid rgba(99,91,255,.35)}
+  table.api td .pill.sse{background:var(--info-soft);color:#a8ebfa;border-color:rgba(16,190,232,.35)}
+  table.api td .pill.post{background:var(--accent-soft);color:#a6f1e1;border-color:rgba(21,183,159,.35)}
+  table.api td .pill.get{background:var(--warn-soft);color:#ffdd92;border-color:rgba(255,187,31,.35)}
+
+  /* Color tokens */
+  .palette{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  @media(max-width:980px){.palette{grid-template-columns:repeat(3,1fr)}}
+  .swatch{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+  .swatch .sw{height:64px}
+  .swatch .meta{padding:8px 10px;font-size:11.5px;color:var(--text-mute);display:flex;justify-content:space-between}
+  .swatch .meta .n{color:var(--text)}
+
+  /* Brief / pain points */
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:980px){.grid-2{grid-template-columns:1fr}}
+  .brief li{padding:8px 0;border-bottom:1px dashed var(--line)}
+  .brief li:last-child{border-bottom:0}
+  .pain{padding:14px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2)}
+  .pain h4{margin:0 0 6px;font-size:13.5px}
+  .pain h4 .tag{display:inline-block;padding:2px 7px;font-size:10.5px;border-radius:4px;background:var(--danger-soft);color:#fda7a1;margin-left:6px;border:1px solid rgba(240,68,56,.35)}
+  .pain h4 .tag.imp{background:var(--warn-soft);color:#ffdd92;border-color:rgba(255,187,31,.35)}
+  .pain h4 .tag.ok{background:var(--accent-soft);color:#a6f1e1;border-color:rgba(21,183,159,.35)}
+  .pain p{margin:4px 0 0;color:var(--text-mute);font-size:12.5px}
+
+  /* Footer */
+  footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);color:var(--text-dim);font-size:12px;display:flex;justify-content:space-between}
+
+  .small{font-size:12px;color:var(--text-mute)}
+  .kbd{font-family:'JetBrains Mono',monospace;padding:1px 6px;border:1px solid var(--line-2);border-radius:4px;background:var(--bg-soft);color:var(--text-mute);font-size:11px}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <span class="eyebrow"><span class="dot"></span>FRONTEND ANALYSIS · MID-TERM REVIEW</span>
+    <h1>面向新一代国产超算系统的性能分析<br/>和调试调优软件工具 · 前端蓝图</h1>
+    <p class="lead">
+      项目当前基于 <strong>Devias Material Kit React</strong> 模板（Next.js 13 App Router + MUI 5）二次开发，
+      用于演示性能数据采集、轻量级调试与自动调优、智能分析诊断三大方向的中期成果。
+      全部 35 个子页面共用同一套「描述卡 → 运行面板 + Terminal → 结果展示」三段式模板，由后端单一 SSE 接口驱动远端 HPC 集群命令执行。
+    </p>
+    <div class="meta">
+      <span class="chip brand">Next.js 13 (App Router)</span>
+      <span class="chip brand">React 18</span>
+      <span class="chip brand">TypeScript 5</span>
+      <span class="chip accent">MUI 5 + Emotion</span>
+      <span class="chip accent">Phosphor Icons</span>
+      <span class="chip info">ApexCharts · Recharts · vis-network · React Flow</span>
+      <span class="chip warn">Django (后端 / SSH Pool)</span>
+      <span class="chip">EventSource / SSE 流式输出</span>
+      <span class="chip">AES-CBC 命令加密</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="v">3</div>
+        <div class="l">主模块 / Parts</div>
+        <div class="sub">性能采集 · 调试调优 · 智能诊断</div>
+      </div>
+      <div class="stat">
+        <div class="v">35</div>
+        <div class="l">子页面 / Sub Pages</div>
+        <div class="sub">part1×9 · part2×17 · part3×9</div>
+      </div>
+      <div class="stat">
+        <div class="v">8</div>
+        <div class="l">SSH 连接池 / 集群账户</div>
+        <div class="sub">天河 · 海光 · 迈创 · gpu7</div>
+      </div>
+      <div class="stat">
+        <div class="v">5</div>
+        <div class="l">后端 API</div>
+        <div class="sub">execute · getImage · getText · getPageInfo · testApi</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ ARCHITECTURE ============ -->
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="num">01 / SYSTEM</div>
+        <h2>整体架构与数据流</h2>
+        <p class="section-sub">前端只是“演示控制台”：UI 描述 + 选程序 + 触发 SSH 命令 + 渲染远端文件结果。</p>
+      </div>
+    </div>
+
+    <div class="arch-flow">
+      <div class="arch">
+        <div class="node" style="grid-column:1/-1">
+          <span class="tag">浏览器 · Next.js 13 (CSR + App Router)</span>
+          <h4>Frontend · 单模板驱动 35 页</h4>
+          <p>路由 <code>/dashboard/[part]/[sub]</code> → 拼装 <code>pageName=partX_subY</code> → 同一 <code>PageContent.jsx</code> 渲染。<br/>
+          页面结构：<strong>① 描述卡</strong> · <strong>② 运行 + Terminal</strong> · <strong>③ 结果网格（图片 / 文本）</strong>。</p>
+        </div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="arch">
+        <div class="node" style="grid-column:1/-1">
+          <span class="tag">Django · ssh_pool.py 多池</span>
+          <h4>Backend · 命令网关</h4>
+          <p>读取 <code>pageinfo/partX_subY.json</code> 描述 → AES-CBC 解密命令 → <code>StreamingHttpResponse</code> 通过 SSH 连接池在目标集群上执行 <code>bash xxx.sh</code>，逐行 SSE 推送到前端。</p>
+        </div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="arch">
+        <div class="node"><span class="tag">天河 / 迈创 (192.168.10.x)</span><h4>pool_th_*</h4><p>yanghailong · xjtu_cx · penglin_lxx</p></div>
+        <div class="node"><span class="tag">海光 (60.245.128.14:65010)</span><h4>pool_hg_*</h4><p>buaa_hipo · dtune · wangxg · wangjh</p></div>
+        <div class="node"><span class="tag">GPU 节点 (10.254.46.25)</span><h4>pool_gpu7</h4><p>huoda</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LAYOUT MOCKUP ============ -->
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="num">02 / CURRENT UI</div>
+        <h2>当前界面骨架（原样还原）</h2>
+        <p class="section-sub">深色固定侧栏 260px · 浅灰内容区 · MUI Paper 阴影卡片 · 主色 <code>#635bff</code>（neonBlue）。</p>
+      </div>
+    </div>
+
+    <div class="mockup">
+      <aside class="mk-side">
+        <div class="mk-logo">
+          <div class="sq"></div>
+          <div class="lbl">面向新一代国产超算系统的<br/>性能分析和调试调优软件工具</div>
+        </div>
+        <div class="nav-i">首页</div>
+        <div class="nav-i">第一部分 · 性能数据采集与存储 <span class="ch">▾</span></div>
+        <div class="nav-i" style="margin-left:14px">海光统一采集接口</div>
+        <div class="nav-i active" style="margin-left:14px">性能事件采样</div>
+        <div class="nav-i" style="margin-left:14px">数据裁剪</div>
+        <div class="nav-i">第二部分 · 轻量级调试与调优 <span class="ch">▸</span></div>
+        <div class="nav-i">第三部分 · 智能分析诊断 <span class="ch">▸</span></div>
+      </aside>
+      <div class="mk-body">
+        <div class="mk-card">
+          <h5>性能事件采样</h5>
+          <p><strong>考核指标：</strong>统一接口子模块实现了性能数据采集的功能<br/>
+          <strong>功能简介：</strong>采集国产超算系统上应用的性能事件数据以及性能轨迹，并对性能事件数据进行读取收集<br/>
+          <strong>演示设置：</strong>演示平台 迈创 · 演示规模 2 节点 8 DSP 3296 核 · 演示应用 MISA-MD</p>
+        </div>
+
+        <div class="mk-row">
+          <div class="mk-pane">
+            <h6>运行测试程序</h6>
+            <div class="small" style="color:#555e68;margin:6px 0 4px;font-weight:500">选择测试程序</div>
+            <div class="mk-select"><span>Sampling 性能事件采样及读取</span><span>▾</span></div>
+            <div class="mk-btn-row">
+              <div class="mk-btn">运行</div>
+              <div class="mk-btn" style="background:#7578ff">结果展示</div>
+            </div>
+          </div>
+          <div class="mk-pane">
+            <h6>Terminal 执行结果</h6>
+            <div class="mk-term">$ bash /public/.../mid_run.sh
+[srun] Submitted batch job 1024
+[hipo] sampling started ...
+[hipo] perf events captured: 21
+[done]</div>
+          </div>
+        </div>
+
+        <div class="mk-grid">
+          <div class="mk-result"><h6>MPI 读取结果</h6><div class="ph text" style="text-align:left;color:#555;font-family:'JetBrains Mono',monospace;font-size:10px;white-space:pre;padding:10px">rank=0  cycles=1.2e9  inst=8.3e8
+rank=1  cycles=1.1e9  inst=8.1e8
+rank=2  cycles=1.3e9  inst=8.4e8</div></div>
+          <div class="mk-result"><h6>通信热力图</h6><div class="ph">[ heatmap.png ]</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAGE TEMPLATE ============ -->
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="num">03 / TEMPLATE</div>
+        <h2>统一页面模板 · 三段式结构</h2>
+        <p class="section-sub">所有 35 个子页面共享同一组件 <code>src/components/page/PageContent.jsx</code>。设计时只需做这一套模板。</p>
+      </div>
+    </div>
+
+    <div class="ptemplate">
+      <div class="card">
+        <h3 style="margin-top:0;font-size:15px">区块 ① 任务描述卡</h3>
+        <p class="small">数据来自 <code>pageinfo/partX_subY.json</code> 的 <code>description</code> 字段，固定 5 个键。</p>
+        <ul style="padding-left:18px;margin:10px 0;color:var(--text-mute);font-size:13px">
+          <li><strong style="color:var(--text)">考核指标</strong> — 1~2 行长文本</li>
+          <li><strong style="color:var(--text)">中期指标</strong> — 1~2 行</li>
+          <li><strong style="color:var(--text)">完成指标</strong> — 1~2 行</li>
+          <li><strong style="color:var(--text)">功能简介</strong> — 多行 step</li>
+          <li><strong style="color:var(--text)">演示设置</strong> — 平台 / 规模 / 应用</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;font-size:15px">区块 ② 运行控制 + Terminal</h3>
+        <p class="small">左：程序下拉（多数页只有 1 程序，少数 2~3）+「运行」「结果展示」两按钮。右：黑底终端，监听 SSE 流。</p>
+        <ul style="padding-left:18px;margin:10px 0;color:var(--text-mute);font-size:13px">
+          <li>请求 <code>GET /excute/{pool_name}/{aes(cmd)}/</code></li>
+          <li>SSE 行内追加；遇到 <code>[done]</code> 触发结果拉取；<code>[error]</code> 终止</li>
+          <li>「结果展示」走 <code>backPath</code>（演示回放，不重跑作业）</li>
+        </ul>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3 style="margin-top:0;font-size:15px">区块 ③ 结果展示网格（2 列）</h3>
+        <p class="small">从 <code>programList[selected].resultList</code> 渲染。每个 item 有 <code>type</code>：</p>
+        <div class="grid-2" style="margin-top:8px">
+          <div class="pain"><h4>image <span class="tag ok">图片</span></h4><p>调 <code>POST /getImage</code> + <code>{path, poolName}</code>，后端 scp 到本地临时文件 → 返回二进制 → 前端 <code>URL.createObjectURL</code> 渲染 <code>&lt;img&gt;</code>。典型：热力图、内存曲线、调用关系图。</p></div>
+          <div class="pain"><h4>text <span class="tag imp">文本/日志</span></h4><p>调 <code>POST /getText</code>，返回 <code>{text}</code>，由 <code>ReadOnlyCodeBox</code> 等宽字体只读展示，可显示行号。典型：性能报告、调优记录、栈回溯日志。</p></div>
+        </div>
+        <p class="small" style="margin-top:10px;color:var(--text-dim)">注：源码里还预留了 <code>html</code>（iframe 嵌入）类型，目前未使用。设计稿可考虑显式支持。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MODULES ============ -->
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="num">04 / NAVIGATION</div>
+        <h2>侧边栏导航与 35 个子页面</h2>
+        <p class="section-sub">每项含「<strong>子页标题</strong> · 演示平台 · 演示规模 · 演示应用」。中文标题是面向评审的展示名，<code>partX_subY</code> 是路由 id。</p>
+      </div>
+    </div>
+
+    <div class="modules">
+
+      <!-- PART 1 -->
+      <div class="mod">
+        <div class="mod-head">
+          <span class="badge">part1 · 9 项</span>
+          <h3>第一部分　性能数据采集与存储</h3>
+          <p class="mod-sub">围绕国产 CPU/加速器统一采集接口、性能事件采样、数据裁剪/提取/表示。</p>
+        </div>
+        <ul>
+          <li><span class="idx">1.1</span><span class="name">海光统一采集接口<span class="platform">演示：东方 / MISA-MD</span></span><span class="scale">2N · 8DCU · 2112核</span></li>
+          <li><span class="idx">1.2</span><span class="name">迈创统一采集接口<span class="platform">演示：天河 / MISA-MD</span></span><span class="scale">2N · 8DSP · 3296核</span></li>
+          <li><span class="idx">1.3</span><span class="name">性能事件采样<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">2N · 8DSP · 3296核</span></li>
+          <li><span class="idx">1.4</span><span class="name">自适应进程采样<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">10N · 40DSP · 16480核</span></li>
+          <li><span class="idx">1.5</span><span class="name">性能数据裁剪<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">10N · 40DSP · 16480</span></li>
+          <li><span class="idx">1.6</span><span class="name">高效数据表示<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">50N · 200DSP · 82400核</span></li>
+          <li><span class="idx">1.7</span><span class="name">统一接口技术功能<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">8N · 32DSP · 13184核</span></li>
+          <li><span class="idx">1.8</span><span class="name">IOP 采集功能<span class="platform">演示：419 / IOP</span></span><span class="scale">3N · 3DCU · 864核</span></li>
+          <li><span class="idx">1.9</span><span class="name">数据提取<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">50N · 200DSP · 82400核</span></li>
+        </ul>
+      </div>
+
+      <!-- PART 2 -->
+      <div class="mod p2">
+        <div class="mod-head">
+          <span class="badge">part2 · 17 项</span>
+          <h3>第二部分　轻量级调试与性能自动调优</h3>
+          <p class="mod-sub">调试信息获取、挂起检测、I/O 预测、编译器/计算/通信/IO 自动调优。</p>
+        </div>
+        <ul>
+          <li><span class="idx">2.1</span><span class="name">程序调试信息获取<span class="platform">演示：海光 / 调用栈测试程序</span></span><span class="scale">1N · 4DCU · 1056核</span></li>
+          <li><span class="idx">2.2</span><span class="name">技术开销轻量级测试<span class="platform">演示：海光 / 基础并行 π 计算</span></span><span class="scale">4N · 16DCU · 4224核</span></li>
+          <li><span class="idx">2.3</span><span class="name">程序挂起监测<span class="platform">演示：海光 / 矩阵乘运算</span></span><span class="scale">4N · 16DCU · 4224核</span></li>
+          <li><span class="idx">2.4</span><span class="name">I/O 预测功能<span class="platform">演示：419 / IOP</span></span><span class="scale">4N · 4DCU · 1134核</span></li>
+          <li><span class="idx">2.5</span><span class="name">编译器自动调优<span class="platform">演示：海光 / DQMC_MPI</span></span><span class="scale">1N · 64核</span></li>
+          <li><span class="idx">2.6</span><span class="name">计算性能自动调优<span class="platform">演示：海光 / X-BLUE</span></span><span class="scale">2N · 8DCU · 2112核</span></li>
+          <li><span class="idx">2.7</span><span class="name">核函数计算性能自动建模<span class="platform">演示：海光 / X-BLUE</span></span><span class="scale">1N · 1DCU · 288核</span></li>
+          <li><span class="idx">2.8</span><span class="name">通信建模<span class="platform">演示：迈创 / IMB MPI</span></span><span class="scale">16N · 1024核</span></li>
+          <li><span class="idx">2.9</span><span class="name">通信调优<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">16N · 1024核</span></li>
+          <li><span class="idx">2.10</span><span class="name">IO 建模<span class="platform">演示：迈创 / LAMMPS</span></span><span class="scale">16N · 1024核</span></li>
+          <li><span class="idx">2.11</span><span class="name">IO 模型调优（一）<span class="platform">演示：迈创 / LAMMPS</span></span><span class="scale">16N · 1024核</span></li>
+          <li><span class="idx">2.12</span><span class="name">IO 模型调优（二）<span class="platform">演示：迈创 / LAMMPS</span></span><span class="scale">16N · 1024核</span></li>
+          <li><span class="idx">2.13</span><span class="name">性能监测统一接口<span class="platform">演示：迈创 / 处理器性能监测</span></span><span class="scale">1N · 1DSP · 409核</span></li>
+          <li><span class="idx">2.14</span><span class="name">轻量级性能监测技术<span class="platform">演示：迈创 / 通信元数据工具</span></span><span class="scale">16N · 256核</span></li>
+          <li><span class="idx">2.15</span><span class="name">轻量级并行调试 & 失效定位<span class="platform">演示：迈创 / 栈合并工具</span></span><span class="scale">8N · 32核</span></li>
+          <li><span class="idx">2.16</span><span class="name">通用域性能监测接口测试<span class="platform">演示：海光 / PAPI 通用域</span></span><span class="scale">1N · 1核</span></li>
+          <li><span class="idx">2.17</span><span class="name">加速域性能监测接口测试<span class="platform">演示：海光 / PAPI 加速域</span></span><span class="scale">1N · 1DCU · 288核</span></li>
+        </ul>
+      </div>
+
+      <!-- PART 3 -->
+      <div class="mod p3">
+        <div class="mod-head">
+          <span class="badge">part3 · 9 项</span>
+          <h3>第三部分　性能数据智能分析诊断与优化</h3>
+          <p class="mod-sub">内存、通信、轨迹、瓶颈、噪音、故障、热点、低效行为、I/O 诊断。</p>
+        </div>
+        <ul>
+          <li><span class="idx">3.1</span><span class="name">内存分析功能测试<span class="platform">演示：迈创 / MISA-MD（图）</span></span><span class="scale">8N · 32DSP · 13184核</span></li>
+          <li><span class="idx">3.2</span><span class="name">性能轨迹分析功能测试<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">50N · 200DSP · 82400</span></li>
+          <li><span class="idx">3.3</span><span class="name">通信分析<span class="platform">演示：迈创 / MISA-MD（热力图）</span></span><span class="scale">50N · 200DSP · 82400核</span></li>
+          <li><span class="idx">3.4</span><span class="name">噪音检测<span class="platform">演示：迈创 / 注入噪音 MISA-MD</span></span><span class="scale">50N · 200DSP · 82400核</span></li>
+          <li><span class="idx">3.5</span><span class="name">可拓展性瓶颈检测<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">50N · 200DSP · 82400</span></li>
+          <li><span class="idx">3.6</span><span class="name">低效行为报告<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">50N · 200DSP · 82400核</span></li>
+          <li><span class="idx">3.7</span><span class="name">故障定位<span class="platform">演示：迈创 / 注入故障 MISA-MD</span></span><span class="scale">10N · 40DSP · 16480核</span></li>
+          <li><span class="idx">3.8</span><span class="name">热点分析<span class="platform">演示：迈创 / MISA-MD</span></span><span class="scale">8N · 32DSP · 13184核</span></li>
+          <li><span class="idx">3.9</span><span class="name">I/O 诊断功能<span class="platform">演示：419 / IOP</span></span><span class="scale">1N · 1DCU · 264核</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ API ============ -->
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="num">05 / BACKEND API</div>
+        <h2>后端接口（Django · 极简 5 个）</h2>
+        <p class="section-sub">前端所有交互最终落到这 5 个端点。<code>BASE_URL</code> 由 <code>src/lib/request/request.js</code> 维护。</p>
+      </div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="api">
+        <thead>
+          <tr><th style="width:140px">Method</th><th>Path</th><th>用途</th><th>负载 / 返回</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="method"><span class="pill sse">GET · SSE</span></td><td><code>/excute/&lt;pool_name&gt;/&lt;aes(cmd)&gt;/</code></td><td>触发远端 bash 执行，逐行流式回传到 Terminal</td><td>响应 <code>text/event-stream</code>；以 <code>[done]</code> 或 <code>[error]</code> 结束</td></tr>
+          <tr><td class="method"><span class="pill post">POST</span></td><td><code>/getImage</code></td><td>scp 远端图片到后端临时目录后返回二进制</td><td>请求 <code>{path, poolName}</code>；响应 image/png|jpeg</td></tr>
+          <tr><td class="method"><span class="pill post">POST</span></td><td><code>/getText</code></td><td>同上，但读取文本文件</td><td>请求 <code>{path, poolName}</code>；响应 <code>{errno, text}</code></td></tr>
+          <tr><td class="method"><span class="pill post">POST</span></td><td><code>/getPageInfo</code></td><td>根据 <code>pageName</code> 读取后端 <code>pageinfo/&lt;name&gt;.json</code></td><td>请求 <code>{name}</code>；响应 <code>{errno, info:{pool, info, programList, description}}</code></td></tr>
+          <tr><td class="method"><span class="pill get">GET</span></td><td><code>/testApi</code></td><td>连通性自检（探测 SSH 池路径）</td><td>响应 <code>{errno:0,message}</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ COLOR TOKENS ============ -->
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="num">06 / TOKENS</div>
+        <h2>现有色板（MUI 主题，可保留 / 可重设）</h2>
+        <p class="section-sub">取自 <code>src/styles/theme/colors.ts</code>。primary 用 <em>neonBlue</em>，neutral 用 <em>nevada</em>，accent 备选 <em>kepple</em> / <em>california</em>。</p>
+      </div>
+    </div>
+    <div class="palette">
+      <div class="swatch"><div class="sw" style="background:#635bff"></div><div class="meta"><span class="n">primary.main</span><span>#635bff</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#4e36f5"></div><div class="meta"><span class="n">primary.dark</span><span>#4e36f5</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#15b79f"></div><div class="meta"><span class="n">success / kepple</span><span>#15b79f</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#ffbb1f"></div><div class="meta"><span class="n">warning / california</span><span>#ffbb1f</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#f04438"></div><div class="meta"><span class="n">error / redOrange</span><span>#f04438</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#10bee8"></div><div class="meta"><span class="n">info / shakespeare</span><span>#10bee8</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#090a0b"></div><div class="meta"><span class="n">neutral.950 (侧栏底)</span><span>#090a0b</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#202427"></div><div class="meta"><span class="n">neutral.800</span><span>#202427</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#9fa6ad"></div><div class="meta"><span class="n">neutral.400</span><span>#9fa6ad</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#f0f4f8"></div><div class="meta"><span class="n" style="color:#202427">neutral.100 (描述卡)</span><span style="color:#202427">#f0f4f8</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#f5f7fa"></div><div class="meta"><span class="n" style="color:#202427">background</span><span style="color:#202427">#f5f7fa</span></div></div>
+      <div class="swatch"><div class="sw" style="background:#1e1e1e"></div><div class="meta"><span class="n">terminal bg</span><span>#1e1e1e / #4caf50</span></div></div>
+    </div>
+  </section>
+
+  <!-- ============ DESIGN BRIEF ============ -->
+  <section>
+    <div class="section-head">
+      <div>
+        <div class="num">07 / DESIGN BRIEF</div>
+        <h2>给 Claude Design 的重设计要点</h2>
+        <p class="section-sub">先解决一次模板，35 页自动受益。</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0;font-size:15px">✦ 必须保留的功能要素</h3>
+        <ul class="brief" style="padding-left:18px;color:var(--text-mute)">
+          <li>固定左侧栏（260px）+ 三段折叠分组</li>
+          <li>顶部 / 描述卡：5 类指标（考核 / 中期 / 完成 / 简介 / 演示）</li>
+          <li>程序下拉 + 「运行 / 结果展示」双按钮（含运行中禁用态）</li>
+          <li>SSE Terminal 区，黑底等宽、自动滚到底</li>
+          <li>结果网格：image / text 两种 type 自适应混排</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;font-size:15px">✦ 想升级的视觉与体验</h3>
+        <ul class="brief" style="padding-left:18px;color:var(--text-mute)">
+          <li>侧栏信息密度过高（17 项），需要分组折叠与高亮态优化</li>
+          <li>当前描述卡纯文字密集，可改为指标 KPI 卡 + 标签化「演示设置」</li>
+          <li>运行控制 + Terminal 比例不协调（4:8）→ 建议 5:7 或合并卡片</li>
+          <li>结果区缺乏「图片预览 / 全屏 / 下载」交互</li>
+          <li>缺少全局运行状态（哪些子页今天跑过、成功 / 失败）</li>
+          <li>首页是张静态 SVG，建议改为「3 大模块进度 + 集群健康」看板</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:16px">
+      <div class="pain">
+        <h4>痛点 · 模板太“硬” <span class="tag">阻塞</span></h4>
+        <p>35 页共用同一组件，描述卡的 5 个键 hard-code；想增加「指标完成率」「附图说明」等字段时只能改全局组件。设计稿请把描述卡设计为「可插拔字段块」。</p>
+      </div>
+      <div class="pain">
+        <h4>痛点 · 暗色侧栏 / 亮色内容色阶割裂 <span class="tag imp">中</span></h4>
+        <p>侧栏 <code>#090a0b</code> 与内容 <code>#f5f7fa</code> 反差过大，缺少过渡层。建议引入半透明玻璃感顶栏或在侧栏增加品牌渐变。</p>
+      </div>
+      <div class="pain">
+        <h4>机会 · 集群拓扑可视化 <span class="tag ok">加分</span></h4>
+        <p>项目已引入 <code>reactflow</code> / <code>vis-network</code> / <code>wavedrom</code>，但当前页面未用。可在首页或某个总览页用一张「8 个 SSH 池 → 远端集群」拓扑图替代静态 SVG。</p>
+      </div>
+      <div class="pain">
+        <h4>机会 · 演示模式专属皮肤 <span class="tag ok">加分</span></h4>
+        <p>这是一个面向评审的演示系统，可设计一个「评审大屏模式」：放大字号、隐藏二级菜单、左右切换子页面，便于汇报。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Generated for Claude Design · 基于 Mid-term-Frontend 与 Mid-term-Backend 静态分析</div>
+    <div>仓库根目录：<code>F:\Document\GitHub\Mid-term-Frontend</code></div>
+  </footer>
+
+</div>
+</body>
+</html>
